@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bilişim Dağcısı: 30 Adımda Zirve</title>
+    <style>
+        :root {
+            --sky: #87CEEB;
+            --ground: #4CAF50;
+            --mountain: #5d4037;
+            --snow: #fff;
+            --primary: #2196F3;
+            --secondary: #FF9800;
+            --accent: #9C27B0;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f0f4f8;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* --- HEADER --- */
+        header {
+            background-color: #263238;
+            color: white;
+            padding: 10px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            z-index: 100;
+            height: 60px;
+        }
+
+        .level-info { font-size: 1.1em; color: #B0BEC5; }
+        .score-board { font-size: 1.5em; font-weight: bold; color: #FFD700; }
+
+        /* --- OYUN ALANI --- */
+        .game-container {
+            display: flex;
+            flex: 1;
+            height: calc(100vh - 60px);
+        }
+
+        /* SOL: SORULAR */
+        .question-zone {
+            flex: 4; /* Sol taraf %40 */
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            background-color: white;
+            border-right: 5px solid #cfd8dc;
+            overflow-y: auto;
+        }
+
+        .question-card {
+            background: #e3f2fd;
+            padding: 25px;
+            border-radius: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            animation: slideIn 0.4s ease;
+        }
+
+        @keyframes slideIn { from { transform: translateX(-30px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+        h2 { color: #0277bd; margin-top: 0; font-size: 1.4em; }
+        .question-text { font-size: 1.2em; margin-bottom: 20px; line-height: 1.4; font-weight: 600; color: #37474f; }
+        .progress-text { font-size: 0.9em; color: #78909c; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 1px; }
+
+        /* Seçenekler */
+        .options-grid { display: flex; flex-direction: column; gap: 10px; }
+        
+        button.opt-btn {
+            padding: 12px;
+            font-size: 1.05em;
+            border: 2px solid #b3e5fc;
+            background: white;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: left;
+            color: #455a64;
+        }
+        button.opt-btn:hover { background-color: #e1f5fe; border-color: #0288d1; transform: translateX(5px); }
+
+        input.fill-input {
+            padding: 12px;
+            font-size: 1.1em;
+            width: 70%;
+            border: 3px solid #b0bec5;
+            border-radius: 8px;
+            margin-right: 10px;
+        }
+        input.fill-input:focus { border-color: var(--secondary); outline: none; }
+
+        .submit-btn {
+            background-color: var(--secondary);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            font-size: 1.1em;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .submit-btn:hover { background-color: #f57c00; }
+
+        /* SAĞ: DAĞ */
+        .mountain-zone {
+            flex: 6; /* Sağ taraf %60 */
+            background: linear-gradient(to bottom, var(--sky) 0%, #e0f7fa 100%);
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+        }
+
+        /* Dağ Çizimi */
+        .mountain {
+            width: 0; height: 0;
+            border-left: 350px solid transparent;
+            border-right: 350px solid transparent;
+            border-bottom: 600px solid var(--mountain);
+            position: relative;
+            z-index: 1;
+            margin-bottom: -50px; /* Ekranın altına otursun */
+        }
+        .snow-cap {
+            width: 0; height: 0;
+            border-left: 100px solid transparent;
+            border-right: 100px solid transparent;
+            border-bottom: 160px solid var(--snow);
+            position: absolute;
+            top: 175px; /* Dağın tepesi */
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 2;
+        }
+        
+        /* Bulutlar */
+        .cloud {
+            position: absolute; background: white; border-radius: 50px;
+            opacity: 0.8; animation: moveCloud linear infinite; z-index: 0;
+        }
+        @keyframes moveCloud { from { left: -150px; } to { left: 100%; } }
+
+        /* Bayrak ve Karakter */
+        .flag {
+            font-size: 50px;
+            position: absolute;
+            top: 100px; /* Zirve */
+            left: 50%;
+            transform: translateX(-30%) rotate(-10deg);
+            z-index: 3;
+            display: none;
+            animation: wave 1s infinite alternate;
+        }
+        @keyframes wave { from { transform: translateX(-30%) rotate(-10deg); } to { transform: translateX(-30%) rotate(10deg); } }
+
+        .climber {
+            font-size: 40px;
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            transition: bottom 0.8s ease-in-out, transform 0.5s;
+            z-index: 10;
+        }
+
+        /* --- MODAL (Geri Bildirim) --- */
+        .modal {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: none; justify-content: center; align-items: center; z-index: 1000;
+        }
+        .modal-content {
+            background: white; padding: 30px; border-radius: 20px;
+            text-align: center; max-width: 500px; width: 90%;
+            box-shadow: 0 0 25px rgba(255,255,255,0.2);
+            border-top: 10px solid var(--primary);
+        }
+        .modal-icon { font-size: 60px; margin-bottom: 10px; display: block; }
+        .feedback-text { font-size: 1.2em; margin-bottom: 20px; color: #455a64; }
+        .next-btn {
+            background-color: var(--primary); color: white; border: none;
+            padding: 10px 30px; font-size: 1.1em; border-radius: 50px; cursor: pointer;
+            box-shadow: 0 4px 0 #1565C0; transition: all 0.1s;
+        }
+        .next-btn:active { transform: translateY(4px); box-shadow: none; }
+
+        /* --- BİTİŞ EKRANI --- */
+        .end-screen { display: none; text-align: center; padding: 30px; }
+        .confetti { position: fixed; width: 10px; height: 10px; animation: fall linear forwards; z-index: 999; }
+        
+        @keyframes fall {
+            0% { top: -10vh; transform: rotate(0deg); }
+            100% { top: 110vh; transform: rotate(360deg); }
+        }
+
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="level-info">🏔️ Hedef: Zirve (30 Soru)</div>
+    <div class="score-board">Puan: <span id="score">0</span></div>
+</header>
+
+<div class="game-container">
+    
+    <!-- SOL PANEL -->
+    <div class="question-zone" id="quiz-area">
+        <div class="question-card">
+            <div class="progress-text">Soru <span id="q-num">1</span> / 30</div>
+            <h2 id="q-title">Başlık</h2>
+            <p class="question-text" id="q-text">Soru...</p>
+            <div id="options-area" class="options-grid"></div>
+        </div>
+    </div>
+
+    <!-- BİTİŞ EKRANI -->
+    <div class="question-zone end-screen" id="end-area">
+        <h1 style="color: #4CAF50;">🏆 GÖREV TAMAMLANDI! 🏆</h1>
+        <p style="font-size: 1.3em;">Bilişim Dağının zirvesine başarıyla ulaştın.</p>
+        <p>Donanım, Yazılım ve Dosya Yönetimi konularında uzmansın!</p>
+        <h2 style="color: #FF9800; font-size: 3em; margin: 20px 0;">Toplam Puan: <span id="final-score">0</span></h2>
+        <button class="submit-btn" onclick="location.reload()">Yeniden Başla 🔄</button>
+    </div>
+
+    <!-- SAĞ PANEL: DAĞ -->
+    <div class="mountain-zone">
+        <!-- Bulutlar -->
+        <div class="cloud" style="width:100px; height:40px; top:50px; left:10%; animation-duration: 20s;"></div>
+        <div class="cloud" style="width:140px; height:60px; top:120px; left:60%; animation-duration: 35s;"></div>
+
+        <div class="snow-cap"></div>
+        <div class="mountain"></div>
+        
+        <div class="flag" id="flag">🚩</div>
+        <div class="climber" id="climber">🧗</div>
+    </div>
+</div>
+
+<!-- MODAL -->
+<div class="modal" id="feedback-modal">
+    <div class="modal-content">
+        <span class="modal-icon" id="modal-icon">✅</span>
+        <h2 id="modal-title">Doğru!</h2>
+        <p class="feedback-text" id="modal-text">Açıklama...</p>
+        <button class="next-btn" onclick="nextQuestion()">Devam Et 👉</button>
+    </div>
+</div>
+
+<script>
+    /* --- 30 SORULUK SORU HAVUZU --- */
+    const questions = [
+        // --- DONANIM (HARDWARE) ---
+        {
+            title: "Donanım Birimi",
+            text: "Bilgisayarın 'beyni' olarak bilinen, işlemleri yapan donanım parçası hangisidir?",
+            type: "choice",
+            options: [
+                { text: "Sabit Disk (Harddisk)", correct: false, reason: "Harddisk bilgileri saklar, işlem yapmaz." },
+                { text: "İşlemci (CPU)", correct: true, reason: "" },
+                { text: "Klavye", correct: false, reason: "Klavye giriş birimidir." }
+            ]
+        },
+        {
+            title: "Giriş/Çıkış",
+            text: "Kağıttaki bir resmi tarayıp bilgisayara aktarmamızı sağlayan 'Tarayıcı' (Scanner) hangi tür birimdir?",
+            type: "choice",
+            options: [
+                { text: "Giriş Birimi", correct: true, reason: "" },
+                { text: "Çıkış Birimi", correct: false, reason: "Bilgisayara bilgi gönderdiği için Giriş birimidir." },
+                { text: "Depolama Birimi", correct: false, reason: "Bilgi saklamaz, sadece aktarır." }
+            ]
+        },
+        {
+            title: "Çıkış Birimi",
+            text: "Bilgisayardaki yazıyı veya resmi kağıda döken donanım hangisidir?",
+            type: "text",
+            answer: ["yazıcı", "printer"],
+            reason: "Kağıda çıktı alan cihaz Yazıcıdır."
+        },
+        {
+            title: "Ses Donanımı",
+            text: "Bilgisayara kendi sesimizi kaydetmek için hangi donanımı kullanırız?",
+            type: "text",
+            answer: ["mikrofon"],
+            reason: "Ses girişi Mikrofon ile yapılır."
+        },
+        {
+            title: "Kalıcı Hafıza",
+            text: "Bilgisayarı kapatsak bile içindeki bilgilerin silinmediği, dosyalarımızın saklandığı ana depo hangisidir?",
+            type: "choice",
+            options: [
+                { text: "RAM Bellek", correct: false, reason: "RAM geçici hafızadır, elektrik gidince silinir." },
+                { text: "Sabit Disk (Harddisk)", correct: true, reason: "" },
+                { text: "İşlemci", correct: false, reason: "İşlemci saklamaz, yönetir." }
+            ]
+        },
+        {
+            title: "Kasa (Sistem Birimi)",
+            text: "İçerisinde anakart, işlemci ve ram gibi önemli parçaları barındıran ve koruyan metal kutuya ne denir?",
+            type: "choice",
+            options: [
+                { text: "Monitör", correct: false, reason: "Monitör ekrandır." },
+                { text: "Kasa", correct: true, reason: "" },
+                { text: "Klavye", correct: false, reason: "Yanlış cevap." }
+            ]
+        },
+
+        // --- KAPASİTE BİRİMLERİ ---
+        {
+            title: "En Küçük Birim",
+            text: "Bilgisayardaki en küçük bilgi birimidir. Sadece 0 veya 1 değerini alır.",
+            type: "text",
+            answer: ["bit"],
+            reason: "0 ve 1'lerden oluşan en küçük birim Bit'tir."
+        },
+        {
+            title: "Byte Hesabı",
+            text: "8 adet Bit yan yana gelerek 1 .......... oluşturur.",
+            type: "text",
+            answer: ["byte", "bayt"],
+            reason: "8 Bit = 1 Byte."
+        },
+        {
+            title: "Birim Sıralaması",
+            text: "Aşağıdaki kapasite birimlerinden hangisi EN BÜYÜKTÜR?",
+            type: "choice",
+            options: [
+                { text: "MB (Megabyte)", correct: false, reason: "GB ve TB daha büyüktür." },
+                { text: "KB (Kilobyte)", correct: false, reason: "En küçüğü budur." },
+                { text: "TB (Terabyte)", correct: true, reason: "" }
+            ]
+        },
+        {
+            title: "Megabyte Dönüşümü",
+            text: "1024 Kilobyte (KB) birleşirse 1 .......... eder.",
+            type: "choice",
+            options: [
+                { text: "GB", correct: false, reason: "1024 KB = 1 MB eder." },
+                { text: "MB", correct: true, reason: "" },
+                { text: "Byte", correct: false, reason: "Byte daha küçüktür." }
+            ]
+        },
+        {
+            title: "Gigabyte Dönüşümü",
+            text: "1024 Megabyte (MB) = 1 ........... eder. (Kısaltma yazınız)",
+            type: "text",
+            answer: ["gb", "gigabyte"],
+            reason: "MB'dan sonra GB gelir."
+        },
+        {
+            title: "Kapasite Mantığı",
+            text: "Hangisi bilgisayarda daha ÇOK yer kaplar?",
+            type: "choice",
+            options: [
+                { text: "1 sayfalık yazı (.txt)", correct: false, reason: "Yazı çok az yer kaplar (KB)." },
+                { text: "2 saatlik HD film (.mp4)", correct: true, reason: "Videolar GB'larca yer kaplar." },
+                { text: "1 tane fotoğraf (.jpg)", correct: false, reason: "Fotoğraf MB seviyesindedir." }
+            ]
+        },
+
+        // --- GÖRSEL / PİKSEL / VEKTÖR ---
+        {
+            title: "Resmin Yapı Taşı",
+            text: "Dijital görselleri oluşturan en küçük renkli noktalara ne ad verilir?",
+            type: "text",
+            answer: ["piksel", "pixel"],
+            reason: "Ekrandaki kare kare noktalara Piksel denir."
+        },
+        {
+            title: "Bitmap vs Vektör",
+            text: "Piksellerden oluşan ve büyütülünce kalitesi bozulan (bulanıklaşan) resim türü hangisidir?",
+            type: "choice",
+            options: [
+                { text: "Vektörel", correct: false, reason: "Vektörel bozulmaz." },
+                { text: "Bitmap (Piksel Tabanlı)", correct: true, reason: "" },
+                { text: "Çizim", correct: false, reason: "Genel bir isimdir." }
+            ]
+        },
+        {
+            title: "Vektörel Görsel",
+            text: "Matematiksel formüllerle çizilen, ne kadar büyütürsen büyüt ASLA bozulmayan görsel türü?",
+            type: "choice",
+            options: [
+                { text: "Vektörel", correct: true, reason: "" },
+                { text: "JPG Resim", correct: false, reason: "JPG piksellerden oluşur, bozulur." },
+                { text: "Bitmap", correct: false, reason: "Bitmap bozulur." }
+            ]
+        },
+        {
+            title: "Fotoğraf Uzantısı",
+            text: "Aşağıdakilerden hangisi en yaygın fotoğraf dosyası uzantısıdır?",
+            type: "choice",
+            options: [
+                { text: ".mp3", correct: false, reason: "Ses dosyasıdır." },
+                { text: ".jpg", correct: true, reason: "" },
+                { text: ".exe", correct: false, reason: "Program dosyasıdır." }
+            ]
+        },
+        {
+            title: "Hareketli Resim",
+            text: "İnternette sıkça gördüğümüz 'Hareketli Resim' formatı hangisidir?",
+            type: "text",
+            answer: ["gif"],
+            reason: "GIF formatı hareketli resimleri destekler."
+        },
+
+        // --- DOSYA VE KLASÖRLER ---
+        {
+            title: "Dosya Nedir?",
+            text: "Bilgisayarda bilgilerin (resim, yazı, müzik) kaydedildiği birimlere ne denir?",
+            type: "text",
+            answer: ["dosya"],
+            reason: "Tüm kayıtlar birer Dosyadır."
+        },
+        {
+            title: "Düzenleyici",
+            text: "Dosyaları gruplandırarak düzenli saklamamızı sağlayan, genelde sarı renkli olan simge nedir?",
+            type: "text",
+            answer: ["klasör"],
+            reason: "Dosyaları Klasör içine koyarız."
+        },
+        {
+            title: "Ayrıştırıcı",
+            text: "Dosya adı ile dosya uzantısını birbirinden ayıran noktalama işareti hangisidir?",
+            type: "choice",
+            options: [
+                { text: "Virgül (,)", correct: false, reason: "Nokta kullanılır." },
+                { text: "Nokta (.)", correct: true, reason: "" },
+                { text: "Tire (-)", correct: false, reason: "Nokta kullanılır." }
+            ]
+        },
+        {
+            title: "Uzantı Bilgisi",
+            text: " 'Odevim.pdf' dosyasında 'pdf' kısmı bize neyi anlatır?",
+            type: "choice",
+            options: [
+                { text: "Dosyanın boyutunu", correct: false, reason: "" },
+                { text: "Dosyanın türünü", correct: true, reason: "Uzantı (pdf), dosyanın kitap/belge olduğunu söyler." },
+                { text: "Dosyanın rengini", correct: false, reason: "" }
+            ]
+        },
+        {
+            title: "Ses Dosyası",
+            text: "Aşağıdakilerden hangisi bir Müzik/Ses dosyasıdır?",
+            type: "choice",
+            options: [
+                { text: "sarki.mp3", correct: true, reason: "" },
+                { text: "sarki.jpg", correct: false, reason: "Bu resim olur." },
+                { text: "sarki.avi", correct: false, reason: "Bu video olur." }
+            ]
+        },
+        {
+            title: "Video Dosyası",
+            text: "Aşağıdakilerden hangisi bir Video dosyası uzantısıdır?",
+            type: "choice",
+            options: [
+                { text: ".txt", correct: false, reason: "Yazı dosyası." },
+                { text: ".png", correct: false, reason: "Resim dosyası." },
+                { text: ".mp4", correct: true, reason: "" }
+            ]
+        },
+        {
+            title: "Kitap/Belge",
+            text: "Değiştirilemeyen elektronik kitap veya belgeler için genelde hangi uzantı kullanılır?",
+            type: "text",
+            answer: ["pdf"],
+            reason: "E-kitaplar ve belgeler PDF formatındadır."
+        },
+        {
+            title: "Yazı Dosyası",
+            text: "Not Defteri ile oluşturulan basit metin dosyalarının uzantısı nedir?",
+            type: "text",
+            answer: ["txt"],
+            reason: "Basit metinler .txt (text) uzantılıdır."
+        },
+
+        // --- İSİMLENDİRME KURALLARI ---
+        {
+            title: "İsimlendirme Kuralı 1",
+            text: "Bir klasörün içinde, aynı isme ve aynı uzantıya sahip iki dosya bulunabilir mi?",
+            type: "choice",
+            options: [
+                { text: "Evet", correct: false, reason: "Bilgisayar karışır, izin vermez." },
+                { text: "Hayır", correct: true, reason: "Aynı yerde ikiz dosya olamaz." }
+            ]
+        },
+        {
+            title: "Yasaklı Karakterler",
+            text: "Dosya ismi verirken bazı işaretleri kullanamayız. Aşağıdakilerden hangisi YASAKTIR?",
+            type: "choice",
+            options: [
+                { text: "Soru İşareti (?)", correct: true, reason: "?, *, /, :, <, > işaretleri yasaktır." },
+                { text: "Alt çizgi (_)", correct: false, reason: "Kullanılabilir." },
+                { text: "Rakam (1,2,3)", correct: false, reason: "Kullanılabilir." }
+            ]
+        },
+        {
+            title: "Yasaklı Karakterler 2",
+            text: "Hangisi dosya isminde kullanılabilir?",
+            type: "choice",
+            options: [
+                { text: "Yıldız (*)", correct: false, reason: "Yasaktır." },
+                { text: "Tire (-)", correct: true, reason: "Örn: odev-resmi.jpg yazılabilir." },
+                { text: "Büyüktür işareti (>)", correct: false, reason: "Yasaktır." }
+            ]
+        },
+        {
+            title: "Program Dosyası",
+            text: "Bilgisayara kurulan oyun veya programların çalıştırılabilir dosyalarının uzantısı genelde nedir?",
+            type: "text",
+            answer: ["exe"],
+            reason: "Executable (Çalıştırılabilir) kelimesinden gelir."
+        },
+        {
+            title: "Son Kontrol",
+            text: "Bilgileri geçici olarak tutan, bilgisayar kapanınca silinen hafıza hangisiydi?",
+            type: "text",
+            answer: ["ram", "ram bellek"],
+            reason: "RAM geçici hafızadır."
+        }
+    ];
+
+    /* --- OYUN MEKANİĞİ --- */
+    let currentQIndex = 0;
+    let score = 0;
+    const scorePerQ = 10;
+    
+    // Dağ tırmanma matematiği
+    const totalClimbHeight = 450; // CSS'deki dağ yüksekliğine göre ayarlı
+    const stepHeight = totalClimbHeight / questions.length;
+
+    window.onload = loadQuestion;
+
+    function loadQuestion() {
+        if (currentQIndex >= questions.length) {
+            endGame();
+            return;
+        }
+
+        const q = questions[currentQIndex];
+        document.getElementById('q-num').innerText = currentQIndex + 1;
+        document.getElementById('q-title').innerText = q.title;
+        document.getElementById('q-text').innerText = q.text;
+        
+        const area = document.getElementById('options-area');
+        area.innerHTML = "";
+
+        if (q.type === 'choice') {
+            // Şıkları karıştır
+            let opts = [...q.options].sort(() => Math.random() - 0.5);
+            opts.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = 'opt-btn';
+                btn.innerText = opt.text;
+                btn.onclick = () => checkChoice(opt);
+                area.appendChild(btn);
+            });
+        } else {
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.className = 'fill-input';
+            input.placeholder = 'Cevabı buraya yaz...';
+            input.id = 'txt-ans';
+            input.onkeyup = function(event) { if(event.key === 'Enter') checkText(q.answer, q.reason); }; // Enter desteği
+
+            const btn = document.createElement('button');
+            btn.className = 'submit-btn';
+            btn.innerText = 'Kontrol Et';
+            btn.onclick = () => checkText(q.answer, q.reason);
+
+            const div = document.createElement('div');
+            div.appendChild(input);
+            div.appendChild(btn);
+            area.appendChild(div);
+            input.focus();
+        }
+    }
+
+    function checkChoice(opt) {
+        if (opt.correct) handleCorrect();
+        else handleWrong(opt.reason);
+    }
+
+    function checkText(validAnswers, reason) {
+        const val = document.getElementById('txt-ans').value.trim().toLowerCase();
+        if (validAnswers.includes(val)) handleCorrect();
+        else handleWrong("Doğru cevap: " + validAnswers[0].toUpperCase() + ". " + reason);
+    }
+
+    function handleCorrect() {
+        score += scorePerQ;
+        document.getElementById('score').innerText = score;
+        moveClimber();
+        showModal(true, "Tebrikler!", "Doğru cevap verdin, tırmanış sürüyor!");
+    }
+
+    function handleWrong(msg) {
+        showModal(false, "Yanlış Cevap...", msg);
+    }
+
+    function showModal(isOk, title, msg) {
+        const m = document.getElementById('feedback-modal');
+        document.getElementById('modal-icon').innerText = isOk ? "🧗✅" : "⚠️";
+        const t = document.getElementById('modal-title');
+        t.innerText = title;
+        t.style.color = isOk ? "#4CAF50" : "#F44336";
+        document.getElementById('modal-text').innerText = msg;
+        m.style.display = 'flex';
+    }
+
+    function nextQuestion() {
+        document.getElementById('feedback-modal').style.display = 'none';
+        currentQIndex++;
+        loadQuestion();
+    }
+
+    function moveClimber() {
+        const climber = document.getElementById('climber');
+        let currentBot = parseFloat(window.getComputedStyle(climber).bottom);
+        // Yeni yükseklik
+        climber.style.bottom = (currentBot + stepHeight) + "px";
+        
+        // Animasyon
+        climber.style.transform = "translateX(-50%) rotate(15deg)";
+        setTimeout(() => { climber.style.transform = "translateX(-50%) rotate(-15deg)"; }, 200);
+        setTimeout(() => { climber.style.transform = "translateX(-50%) rotate(0deg)"; }, 400);
+    }
+
+    function endGame() {
+        document.getElementById('quiz-area').style.display = 'none';
+        document.getElementById('end-area').style.display = 'block';
+        document.getElementById('final-score').innerText = score;
+
+        // Final görseller
+        const c = document.getElementById('climber');
+        c.style.bottom = "500px"; // Tam zirve
+        c.style.fontSize = "70px";
+        c.innerText = "😎";
+        document.getElementById('flag').style.display = 'block';
+
+        // Konfeti
+        for(let i=0; i<60; i++) createConfetti();
+    }
+
+    function createConfetti() {
+        const d = document.createElement('div');
+        d.className = 'confetti';
+        d.style.left = Math.random() * 100 + 'vw';
+        d.style.backgroundColor = ['#f44336','#2196F3','#FFEB3B','#4CAF50'][Math.floor(Math.random()*4)];
+        d.style.animationDuration = (Math.random()*3+2) + 's';
+        document.body.appendChild(d);
+    }
+</script>
+
+</body>
+</html>
